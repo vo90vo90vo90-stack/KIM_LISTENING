@@ -575,7 +575,7 @@ FN.optScr=function(){
   view('최적화',{big:1,html:'<select class="in" id="optsel" aria-label="영상 선택">'+opts+'</select><div class="sub" id="opprog" style="margin:6px 4px 8px"></div>'
     +(L.length?'<div class="vrow"><div class="vl">'+ytHTML('o')+'</div><div class="vr" id="opctl"></div></div>'
     +'<div class="card" id="opcard"></div><div id="opadj"></div>'
-    +'<div class="row2"><button class="chip" data-a="opskip" data-d="-1">‹ 이전 문장</button><button class="chip" data-a="opskip" data-d="1">건너뛰기 ›</button><button class="chip" data-a="opedit">✎ 문장 수정</button></div>'
+    +'<div class="row2"><button class="chip" data-a="opskip" data-d="-1">‹ 이전</button><button class="chip" data-a="opskip" data-d="1">건너뛰기 ›</button><button class="chip" data-a="opedit">✎ 수정</button><button class="chip" data-a="opdel" style="color:var(--r)">삭제</button></div>'
     +'<button class="btn" style="margin-top:8px;width:100%" data-a="opok">✓ 확인 완료 · 다음 문장</button>'
     +'<div class="card" style="margin-top:8px"><div class="sub">전체 싱크 · 소리보다 구간이 빠르면 +, 늦으면 −</div><div class="sw">'+sw+'</div>'
     +'<div class="row2"><button class="chip sm" data-a="opnow">지금 소리 = 이 문장 시작</button><button class="chip sm" id="opsc" data-a="opscope"></button></div></div>'
@@ -861,10 +861,19 @@ FN.makeScr=function(id){
     +'<div class="sub">한 줄에 문장 하나예요. 시간은 1:23 처럼 써요. 엑셀·시트에서 4칸을 복사해 붙여넣어도 돼요.</div>'
     +'<textarea id="mk-tpl" class="in" style="margin-top:10px" rows="8" spellcheck="false" autocapitalize="off" placeholder="0:05 | 0:08 | How are you? | 잘 지내세요?">'+esc(tpl)+'</textarea>'
     +'<div class="row" style="margin-top:6px"><button class="lnk" data-a="mksample">예시 넣어 보기</button><span class="grow"></span><button class="chip sm on" data-a="aicopy">AI 요청문 복사</button></div></div>'
+    +(c?'':'<div class="card"><label>몇 개 영상으로 나눌까요?</label><div class="sub">비워 두면 '+CHUNK+'문장씩 자동으로 나눠요. 1이면 나누지 않아요.</div>'
+    +'<input id="mk-parts" class="in" inputmode="numeric" autocomplete="off" placeholder="자동" style="margin-top:10px" value="'+esc(d&&d.parts?d.parts:'')+'">'
+    +'<div class="row" style="margin-top:8px;gap:6px"><button class="chip sm" data-a="mkparts" data-n="">자동</button><button class="chip sm" data-a="mkparts" data-n="1">나누지 않음</button><button class="chip sm" data-a="mkparts" data-n="2">2개</button><button class="chip sm" data-a="mkparts" data-n="3">3개</button><button class="chip sm" data-a="mkparts" data-n="5">5개</button></div></div>')
     +'<div id="mk-pv"></div>';
   view(c?'영상 수정':'영상 만들기',{back:1,parent:c?'#/vid/'+id:'#/vids',ha:'<button data-a="mkclear">비우기</button>',html:h,cta:'<button class="btn" data-a="mksave">저장하기</button>'});
   mkPreview();
 };
+function mkPlan(total){   /* 입력한 개수 → {n:영상 수, size:영상당 문장 수} */
+  const el=$('#mk-parts'),v=el?parseInt(el.value,10):NaN;
+  let n=(v>0)?Math.min(v,total):Math.ceil(total/CHUNK);
+  const size=Math.ceil(total/Math.max(n,1));
+  return {n:Math.ceil(total/size),size:size};
+}
 const CHUNK=20;   /* 새 영상에 문장이 이보다 많으면 이만큼씩 잘라서 여러 영상으로 저장해요 */
 function mkPreview(){
   const url=$('#mk-url').value,tpl=$('#mk-tpl').value,vid=ytId(url);
@@ -875,7 +884,9 @@ function mkPreview(){
   let h='';
   if(url.trim()&&!vid)h+='<div class="card"><span class="er red">유튜브 링크를 알아볼 수 없어요. 주소 전체를 붙여넣어 주세요.</span></div>';
   if(MK.rows.length){
-    if(!MK.id&&ok>CHUNK)h+='<div class="card"><b>'+CHUNK+'문장씩 '+Math.ceil(ok/CHUNK)+'개 영상으로 나눠 저장돼요</b><div class="sub">제목 뒤에 #1/'+Math.ceil(ok/CHUNK)+' 처럼 번호가 붙어요</div></div>';
+    if(!MK.id&&ok>0){const pl=mkPlan(ok);
+      if(pl.n>1)h+='<div class="card"><b>'+pl.n+'개 영상으로 나눠 저장돼요 (영상당 약 '+pl.size+'문장)</b><div class="sub">제목 뒤에 #1/'+pl.n+' 처럼 번호가 붙어요</div></div>';
+      else h+='<div class="card"><b>나누지 않고 영상 1개로 저장돼요</b></div>';}
     h+='<div class="card pv"><div class="sub" style="margin-bottom:6px">미리보기 · 문장 '+ok+'개'+(bad?' · <span class="red">오류 '+bad+'줄</span>':'')+' · ▶를 누르면 그 구간을 들어볼 수 있어요</div>';
     MK.rows.forEach((r,i)=>{
       h+='<div class="r">'+(r.err?'<span style="width:36px"></span>':'<button data-a="mkplay" data-i="'+i+'">▶</button>')
@@ -885,7 +896,7 @@ function mkPreview(){
     h+='</div>';
   }
   $('#mk-pv').innerHTML=h;
-  saveDraft(()=>({k:'m',id:MK.id,url:$('#mk-url')?$('#mk-url').value:'',title:$('#mk-title')?$('#mk-title').value:'',tpl:$('#mk-tpl')?$('#mk-tpl').value:''}));
+  saveDraft(()=>({k:'m',id:MK.id,url:$('#mk-url')?$('#mk-url').value:'',title:$('#mk-title')?$('#mk-title').value:'',tpl:$('#mk-tpl')?$('#mk-tpl').value:'',parts:$('#mk-parts')?$('#mk-parts').value:''}));
 }
 async function mkSave(){
   const url=$('#mk-url').value.trim(),vid=ytId(url);
@@ -896,13 +907,14 @@ async function mkSave(){
   if(bad){toast('오류가 있는 줄이 '+bad+'개 있어요. 미리보기를 확인해 주세요');return}
   let c=MK.id&&vidOf(MK.id);
   const isNew=!c;
-  if(isNew&&rows.length>CHUNK){   /* 긴 영상: 20문장씩 잘라서 '제목 #1/37' 형태로 여러 개 저장 */
-    const n=Math.ceil(rows.length/CHUNK),base=$('#mk-title').value.trim()||('영상 '+(cats.length+1)),now=Date.now();
+  const pl=mkPlan(rows.length),SZ=pl.size;
+  if(isNew&&pl.n>1){   /* 선택한 개수(기본 20문장씩)로 잘라서 '제목 #1/n' 형태로 여러 개 저장 */
+    const n=pl.n,base=$('#mk-title').value.trim()||('영상 '+(cats.length+1)),now=Date.now();
     const cs=[],out=[];
     for(let k=0;k<n;k++){
       const cc={id:uid(),ts:now+(n-k),vid:vid,url:url,title:base+' #'+(k+1)+'/'+n};   /* ts: #1이 목록 맨 위에 오게 */
       cs.push(cc);
-      rows.slice(k*CHUNK,(k+1)*CHUNK).forEach((r,i)=>out.push({id:uid(),cid:cc.id,o:i,st:r.st,en:r.en,e:r.e,k:r.k}));
+      rows.slice(k*SZ,(k+1)*SZ).forEach((r,i)=>out.push({id:uid(),cid:cc.id,o:i,st:r.st,en:r.en,e:r.e,k:r.k}));
     }
     for(const cc of cs)await put('cats',cc);
     await bulk('items',out,[]);
@@ -1140,14 +1152,26 @@ const ACT={
       en=Math.max(0,r(en+v));
       if(en-st<0.5){toast('구간이 너무 짧아요');return}
       if(nx&&lk(it,nx)){
-        if(nx.en-en<0.5){toast('뒤 문장이 너무 짧아져요. 뒤 문장과 끊고 조정해 보세요');return}
+        if(nx.en-en<0.5){
+          if(v<=0){toast('뒤 문장이 너무 짧아져요. 뒤 문장과 끊고 조정해 보세요');return}
+          /* 뒤 문장이 더 줄어들 수 없으면, 뒤 문장들을 전부 같은 만큼 뒤로 밀어요 */
+          const tail=L.slice(j+1),snap=tail.map(x=>({id:x.id,st:x.st,en:x.en}));
+          tail.forEach(x=>{x.st=r(x.st+v);x.en=r(x.en+v);put('items',x)});
+          it.en=en;put('items',it);adjPaint();
+          toast('뒤 문장 '+tail.length+'개도 '+v+'초 같이 밀었어요',()=>{
+            snap.forEach(o=>{const x=itemOf(o.id);if(x){x.st=o.st;x.en=o.en;put('items',x)}});
+            it.en=Math.round((it.en-v)*10)/10;put('items',it);adjPaint();
+          });
+          PL.play(Math.max(st,en-3),en,set().rate,false);
+          return;
+        }
         ch=nx;ch.st=en;
       }
     }
     it.st=st;it.en=en;put('items',it);if(ch)put('items',ch);adjPaint();
     /* 시작을 바꾸면 시작점부터 3초, 끝을 바꾸면 끝나기 3초 전부터 들려줘요 */
     const s=set();
-    if(k==='st')PL.play(st,Math.min(en,st+3),s.rate,false);
+    if(k==='st')PL.play(st,inOpt()?en:Math.min(en,st+3),s.rate,false);   /* 최적화에서는 문장 끝까지 */
     else PL.play(Math.max(st,en-3),en,s.rate,false);
   },
   adjlink:a=>{
@@ -1172,6 +1196,21 @@ const ACT={
     if(OP.i>=L.length-1){paintOpt();toast(L.every(x=>x.oc)?'이 영상은 모두 확인했어요 ✓':'마지막 문장이에요');return}
     toast('확인했어요',()=>{it.oc=was;put('items',it);paintOpt()});
     optStart(OP.i+1);
+  },
+  opdel:async()=>{
+    const it=itemsOf(OP.cid)[OP.i];if(!it)return;
+    if(!confirm('이 문장 1개를 삭제할까요?\n'+it.e.slice(0,60)+(it.fav?'\n(복습에 담긴 문장이에요)':'')))return;
+    /* 그 구간만 없애요. 다음 문장은 시간을 그대로 두고 '개별'로 바꿔서 자기 자리에서 따로 조정해요 */
+    const L=itemsOf(OP.cid),nx=L[OP.i+1],wasUl=nx?!!nx.ul:false;
+    if(nx){nx.ul=true;await put('items',nx)}
+    await del('items',it.id);await reload();
+    const n=itemsOf(OP.cid).length;if(OP.i>=n)OP.i=Math.max(0,n-1);
+    route();
+    toast('이 구간을 삭제했어요. 뒤 문장 시간은 그대로예요',async()=>{
+      await put('items',it);
+      if(nx){const x=itemOf(nx.id);if(x){x.ul=wasUl;await put('items',x)}}
+      await reload();route();
+    });
   },
   opedit:()=>{const it=itemsOf(OP.cid)[OP.i];if(it)editSheet(it.id)},
   opscope:()=>{OP.from=!OP.from;paintOpt()},
@@ -1257,8 +1296,9 @@ const ACT={
   },
   mkclear:()=>{
     if(!confirm('입력한 내용을 모두 비울까요?'))return;
-    $('#mk-url').value='';$('#mk-title').value='';$('#mk-tpl').value='';mkPreview();
+    $('#mk-url').value='';$('#mk-title').value='';$('#mk-tpl').value='';if($('#mk-parts'))$('#mk-parts').value='';mkPreview();
   },
+  mkparts:a=>{const e=$('#mk-parts');if(e){e.value=a.dataset.n;mkPreview()}},
   mkplay:a=>{const r=MK.rows[Number(a.dataset.i)];if(r&&!r.err){if(PL.errc){toast('영상을 재생할 수 없어요. 링크를 확인해 주세요');return}PL.play(r.st,r.en,1,false)}},
   aicopy:async()=>{
     let ok=false;
@@ -1333,7 +1373,7 @@ document.addEventListener('input',e=>{
     }
     S.vals[Number(t.dataset.i)]=t.value;
     saveDraft(()=>({k:'s',sid:S.sid,vals:S.vals.slice()}));
-  }else if(t.id==='mk-url'||t.id==='mk-tpl'||t.id==='mk-title')mkPreview();
+  }else if(t.id==='mk-url'||t.id==='mk-tpl'||t.id==='mk-title'||t.id==='mk-parts')mkPreview();
 });
 document.addEventListener('keydown',e=>{
   const t=e.target;
