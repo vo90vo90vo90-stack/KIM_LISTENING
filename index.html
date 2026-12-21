@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
 <title>KIM'S LISTENING</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <!--
   듣기 받아쓰기 (개인용 단일 HTML 앱)
   사용법
@@ -1513,6 +1517,8 @@ document.addEventListener('focusout',()=>{
 addEventListener('resize',()=>{if(document.body.classList.contains('kb')){clearTimeout(kbT);kbT=setTimeout(kbScroll,120)}});
 
 /* ===== 시작 ===== */
+/* 설치형 앱(PWA): https 주소에서 열렸을 때만 서비스워커를 켜요 */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 (async function start(){
   if(!window.indexedDB){
     $('#app').innerHTML='<div class="card empty"><b>저장소를 쓸 수 없어요</b>이 브라우저에서는 데이터를 저장할 수 없어요.<br>시크릿 모드를 끄고 다시 열어 주세요.</div>';return;
