@@ -146,7 +146,7 @@ textarea.in{height:auto;padding:12px 14px;resize:vertical;line-height:1.5}
 .wmk{background:var(--bs);color:var(--b);border-radius:4px;padding:0 3px;font-style:normal}
 .wex{color:var(--t);padding:8px 0;border-top:1px solid var(--ln);font-size:15px;line-height:1.5}.wex:first-child{border-top:0}.wex small{display:block;color:var(--s);font-size:13px}
 .fab.rp{bottom:calc(140px + env(safe-area-inset-bottom));background:var(--c);color:var(--t);border:1px solid var(--ln);border-radius:50%;font-size:13px;font-weight:800}
-.fab.rp:disabled{opacity:.35;box-shadow:none}
+.fab.rp.dis{opacity:.35;box-shadow:none}
 .fab svg{width:24px;height:24px}
 .vl #yte{font-size:11px;padding:6px;gap:6px;overflow:auto}
 .vl #yte a,.vl #yte button{padding:5px 8px;font-size:11px}
@@ -388,7 +388,7 @@ PL.mount=function(vid){
         },
         onStateChange:e=>{
           PL.st=e.data;
-          const b=$('#ytbox');b&&b.classList.toggle('pl',e.data===1);const tg=$('#tog');tg&&tg.classList.toggle('pl',e.data===1);const rp=$('#rep');if(rp)rp.disabled=e.data!==2;
+          const b=$('#ytbox');b&&b.classList.toggle('pl',e.data===1);const tg=$('#tog');tg&&tg.classList.toggle('pl',e.data===1);const rp=$('#rep');if(rp)rp.classList.toggle('dis',e.data!==2);
           if(e.data===1&&PL.want){PL.want=false;PL.onCount&&PL.onCount()}
           if(e.data===0&&PL.seg){
             if(PL.loop){PL.p.seekTo(PL.seg.st,true);PL.p.playVideo();PL.onLoop&&PL.onLoop()}else PL.seg=null;
@@ -627,7 +627,7 @@ FN.studyScr=function(ck,sid){
   view('',{back:1,nonav:1,parent:par,
     ha:'<button data-a="skip" data-d="-1" aria-label="이전 문장"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-a="skip" data-d="1" aria-label="다음 문장"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>',
     html:'<div class="vrow"><div class="vl">'+ytHTML(1)+'<div class="sub" id="slis"></div></div><div class="vr" id="sctl"></div></div><div id="adjp"></div><div id="sbody"></div>'
-      +'<button id="rep" class="fab rp" data-a="rep" aria-label="정지한 곳에서 뒤로 반복" disabled>반복</button><button id="tog" class="circ fab" data-a="play" aria-label="재생 / 일시정지">'+IC_PLAY+IC_PAUSE+'</button>',cta:'<div style="display:contents" id="scta"></div>'});
+      +'<button id="rep" class="fab rp" data-a="rep" aria-label="정지한 곳에서 뒤로 반복">반복</button><button id="tog" class="circ fab" data-a="play" aria-label="재생 / 일시정지">'+IC_PLAY+IC_PAUSE+'</button>',cta:'<div style="display:contents" id="scta"></div>'});
   PL.onCount=()=>{S.listens++;paintCtl()};
   PL.onLoop=PL.onCount;
   studyLoad(sid,false);
@@ -672,7 +672,7 @@ function paintCtl(){
   if(S.adj)h=adjHTML(it);
   $('#adjp').innerHTML=h;
   const t=$('#tog');if(t)t.classList.toggle('pl',PL.st===1);
-  const rp=$('#rep');if(rp)rp.disabled=PL.st!==2;
+  const rp=$('#rep');if(rp)rp.classList.toggle('dis',PL.st!==2);
 }
 function wordsHTML(){
   const n=S.tk.length;
@@ -687,7 +687,18 @@ function wordsHTML(){
       +(g==='bad'?'<button class="wk" data-a="rvw" data-i="'+i+'">정답 보기</button>':'')+'</div>';
   }).join('');
 }
+function studyFocus(idx){   /* 받아쓰기 커서를 항상 대기시켜요 (화면은 움직이지 않게 preventScroll) */
+  if(!S||S.st==='ok'||!/^#\/study/.test(location.hash))return;
+  const a=document.activeElement;
+  if(a&&a.classList&&a.classList.contains('wi')&&!a.readOnly)return;
+  if($('#mk.on'))return;
+  const ins=$$('.wi:not([readonly])');if(!ins.length)return;
+  let f=idx!=null?ins.find(x=>x.dataset.i===String(idx)):null;
+  f=f||$('.wi.bad:not([readonly])')||ins.find(x=>!x.value)||ins[0];
+  try{f.focus({preventScroll:true})}catch(e){f.focus()}
+}
 function paintStudy(foc){
+  const sy=scrollY,act=document.activeElement,ai=act&&act.classList&&act.classList.contains('wi')?act.dataset.i:null;
   const it=cur(),bad=S.gr.filter(g=>g==='bad').length;
   $('#ht').textContent=(S.i+1)+' / '+S.q.length;
   let h='<div class="kol'+(S.kow?' x':'')+'" data-a="kotog">'+(it.k?esc(it.k):'번역이 없어요')+'</div><div class="card"><div class="words">'+wordsHTML()+'</div><div class="row2">';
@@ -702,8 +713,8 @@ function paintStudy(foc){
   $('#scta').innerHTML=S.st==='ok'
     ?'<button class="btn sec" data-a="retry">다시 풀기</button><button class="btn" data-a="snext">'+(last?'학습 끝내기':'다음 문장')+'</button>'
     :'<button class="btn sec" data-a="giveup">'+(S.st==='bad'?'전부 보기':'정답 보기')+'</button><button class="btn" data-a="grade">'+(S.st==='bad'?'다시 채점하기':'채점하기')+'</button>';
-  if(S.st==='ok'){const r=$('#sres');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
-  if(foc){const f=$('.wi.bad')||$('.wi:not([readonly])');if(f)f.focus()}
+  if(Math.abs(scrollY-sy)>1)scrollTo(0,sy);   /* 다시 그려도 화면 위치는 그대로 */
+  studyFocus(ai);
 }
 function studyGo(d){
   const j=S.i+d;
@@ -1441,11 +1452,16 @@ const ACT={
 document.addEventListener('change',e=>{
   if(e.target.id==='optsel'){OP.cid=e.target.value;OP.i=ocFirst(OP.cid);route()}
 });
+document.addEventListener('mousedown',e=>{   /* 버튼·빈 곳을 눌러도 키보드가 닫히지 않게 */
+  const a=document.activeElement;
+  if(a&&a.classList&&a.classList.contains('wi')&&!e.target.closest('input,textarea,select'))e.preventDefault();   /* 빈 곳을 눌러도 커서가 풀리지 않게 */
+});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-a]');
   if(!a||a.disabled)return;
+  if(a.classList.contains('dis')){if(S&&/^#\/study/.test(location.hash))studyFocus();return}
   const f=ACT[a.dataset.a];
-  if(f){e.preventDefault();f(a,e)}
+  if(f){e.preventDefault();f(a,e);if(S&&/^#\/study/.test(location.hash))studyFocus()}
 });
 
 /* 입력 처리: 받아쓰기 칸 / 만들기 폼 */
@@ -1455,7 +1471,7 @@ document.addEventListener('input',e=>{
     if(/\s/.test(t.value)){
       t.value=t.value.replace(/\s+/g,'');
       const ins=$$('.wi:not([readonly])'),k=ins.indexOf(t);
-      if(ins[k+1])ins[k+1].focus();
+      if(ins[k+1])ins[k+1].focus({preventScroll:true});
     }
     S.vals[Number(t.dataset.i)]=t.value;
     saveDraft(()=>({k:'s',sid:S.sid,vals:S.vals.slice()}));
@@ -1469,8 +1485,8 @@ document.addEventListener('keydown',e=>{
   const ins=$$('.wi:not([readonly])'),k=ins.indexOf(t);
   if(e.key==='Enter'){
     e.preventDefault();
-    if(k<ins.length-1)ins[k+1].focus();else grade();
-  }else if(e.key==='Backspace'&&!t.value&&k>0){e.preventDefault();ins[k-1].focus()}
+    if(k<ins.length-1)ins[k+1].focus({preventScroll:true});else grade();
+  }else if(e.key==='Backspace'&&!t.value&&k>0){e.preventDefault();ins[k-1].focus({preventScroll:true})}
 });
 
 /* ===== 가상 키보드가 떠도 입력 칸이 가려지지 않게 ===== */
@@ -1479,17 +1495,17 @@ function kbScroll(){
   if(!el||!el.classList||!el.classList.contains('wi')||el.readOnly)return;
   const hd=$('#hd').getBoundingClientRect().bottom,cta=$('#cta');
   const bt=cta&&cta.offsetHeight?cta.getBoundingClientRect().top:innerHeight;
-  const card=el.closest('.card')||el,cr=card.getBoundingClientRect(),er=el.getBoundingClientRect();
-  let d=0;
-  if(cr.height<=bt-hd-16)d=cr.top-(hd+8);                         /* 입력 카드가 들어가면 카드를 맨 위로 */
-  else if(er.top<hd+8||er.bottom>bt-8)d=er.top-(hd+(bt-hd)/2-er.height/2);   /* 아니면 입력 칸을 가운데로 */
-  if(Math.abs(d)>4)scrollBy({top:d,behavior:'smooth'});
+  const er=el.getBoundingClientRect();
+  let d=0;   /* 입력 칸이 가려질 때만, 딱 보일 만큼만 즉시 이동 (그 외엔 화면을 건드리지 않아요) */
+  if(er.top<hd+8)d=er.top-(hd+8);
+  else if(er.bottom>bt-8)d=er.bottom-(bt-8);
+  if(Math.abs(d)>1)scrollBy(0,d);
 }
 let kbT=0;
 document.addEventListener('focusin',e=>{
   if(!e.target.classList||!e.target.classList.contains('wi')||e.target.readOnly)return;
   document.body.classList.add('kb');
-  clearTimeout(kbT);kbT=setTimeout(kbScroll,60);setTimeout(kbScroll,350);   /* 키보드가 다 올라온 뒤 한 번 더 */
+  clearTimeout(kbT);kbT=setTimeout(kbScroll,60);setTimeout(kbScroll,350);
 });
 document.addEventListener('focusout',()=>{
   setTimeout(()=>{const a=document.activeElement;if(!(a&&a.classList&&a.classList.contains('wi')))document.body.classList.remove('kb')},250);
